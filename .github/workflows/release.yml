@@ -22,7 +22,16 @@ jobs:
           - {goos: darwin,  goarch: arm64, name: macos-arm64}
           - {goos: darwin,  goarch: amd64, name: macos-amd64}
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot fetch a SHA-256 repository, so do it by hand.
+      - name: Checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
