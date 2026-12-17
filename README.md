@@ -1,30 +1,48 @@
 # openstint-rc4-bridge
-Reads passings from an [OpenStint](https://openstint.org) decoder (ZeroMQ) and re-serves them as AMB RC-4 text
-on TCP port 5100, so older timing systems can use OpenStint hardware without changes.
 
-Early prototype, untried on real hardware. The RC-4 CRC field is a placeholder (`x0000`): clients that check it will reject the stream. See [docs/design.md](docs/design.md).
+Reads passings from an [OpenStint](https://openstint.org) lap timing decoder and re-serves them as **AMB RC-4
+text** on a TCP port, so older timing software that only understands that format can use OpenStint hardware
+without any change.
 
 ```
-go run ./cmd/openstint-rc4-bridge -openstint tcp://127.0.0.1:5556 -listen :5100
-go test ./...
+OpenStint decoder (ZeroMQ, :5556)  ->  bridge  ->  RC-4 text on TCP :5100  ->  your timing software
 ```
-RC-4 text only; the proprietary binary protocol is deliberately not supported.
+
+Status: early prototype. The unit tests pass and it has been run end to end against the built-in fake
+decoder, but it is **untried on real OpenStint hardware**. The RC-4 CRC field is a placeholder (`x0000`),
+so software that validates the CRC will reject the stream (RCTimingControl does not check it).
+
+Only the RC-4 text format is supported. AMB's binary protocol is proprietary and deliberately out of scope.
+
+## Documentation
+| Page | For |
+|---|---|
+| [User guide](docs/user-guide.md) | install, run, flags, Docker, point your timing software at it, troubleshooting |
+| [Protocol mapping](docs/protocol.md) | exactly what goes in and what comes out, field by field |
+| [Design](docs/design.md) | why it works this way, decisions and open questions |
+| [Development](docs/development.md) | code layout, tests, CI, releases, Docker image |
+
+## Quick start (no hardware)
+```
+docker compose up --build
+```
+starts a fake OpenStint plus the bridge; RC-4 text appears on port 5100. Or without Docker:
+```
+go run ./cmd/openstint-fake                 # terminal 1: made-up passings on :5556
+go run ./cmd/openstint-rc4-bridge           # terminal 2: RC-4 text on :5100
+```
+
+## Real decoder
+```
+openstint-rc4-bridge -openstint tcp://<openstint-host>:5556 -listen :5100
+```
+Then give your timing software the bridge machine's address and port 5100 as its decoder. See the
+[user guide](docs/user-guide.md) for details.
 
 ## Releases
-Tagging `vX.Y.Z` builds binaries for Windows, Linux (amd64, arm64 and armv7 for Raspberry Pi) and macOS,
-and publishes them with `SHA256SUMS` as a GitHub release. Run `openstint-rc4-bridge -version` to check a build.
+Binaries for Windows, Linux (amd64, arm64, armv7 for Raspberry Pi) and macOS are attached to each
+[GitHub release](../../releases) with `SHA256SUMS`. Check a build with `openstint-rc4-bridge -version`.
 
-## Trying it without hardware
-`openstint-fake` publishes made-up passings and status lines in OpenStint's text protocol on :5556:
-```
-go run ./cmd/openstint-fake -cars 6 -lap 9s          # terminal 1
-go run ./cmd/openstint-rc4-bridge                    # terminal 2: serves RC-4 text on :5100
-```
-Flags: `-cars`, `-first-id`, `-lap`, `-type OPN|AMB`, `-seed`. The bridge reconnects by itself if the OpenStint
-side restarts, and its RC-4 time keeps counting up.
-
-## Docker
-`docker compose up --build` starts the fake OpenStint and the bridge; RC-4 text is on port 5100.
-For a real decoder, run just the bridge: `docker build -t openstint-rc4-bridge .` then
-`docker run -p 5100:5100 openstint-rc4-bridge -openstint tcp://<decoder-host>:5556 -listen :5100`.
-The image is `scratch` plus the two static binaries.
+## Licence
+MIT. The OpenStint side is written from OpenStint's published protocol page only; no code from the GPL-3.0
+OpenStint project is used.
