@@ -36,7 +36,7 @@ func TestTimeNeverGoesBackAcrossOpenStintRestart(t *testing.T) {
 }
 
 func TestScaleClamps(t *testing.T) {
-	if Scale(-500) != 0 || Scale(5) != 255 {
+	if Scale(-500, -100) != 0 || Scale(5, -100) != 255 || Scale(-30, -60) != 128 {
 		t.Fatal("not clamped")
 	}
 }

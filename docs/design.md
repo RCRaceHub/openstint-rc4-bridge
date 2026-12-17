@@ -34,9 +34,9 @@ Mapping:
 | transponder | OpenStint id as a number; type (OPN/AMB) is dropped, so overlapping ranges would clash |
 | time (s) | `ts_ms / 1000`. If OpenStint restarts (clock goes back) the output carries on from the last value, never backwards |
 | hits | `hit_count` |
-| strength 0-255 | RSSI dB mapped -100 dB to 0 ... 0 dB to 255 (tunable guess, not an AMB calibration) |
+| strength 0-255 | RSSI dB mapped floor to 0 ... 0 dB to 255; floor is `-strength-floor-db`, default -100 (tunable guess, not an AMB calibration) |
 | passing status | always 2 |
-| noise | noise dBFS on the same scale |
+| noise | noise dBFS, floor `-noise-floor-db`, default -100 |
 
 ## Decisions
 - The bridge opens no decoder-side connection to AMB hardware and takes no commands: clients are read-only, as with RC-4.

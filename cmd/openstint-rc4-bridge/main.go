@@ -21,6 +21,8 @@ func main() {
 	src := flag.String("openstint", "tcp://127.0.0.1:5556", "OpenStint ZeroMQ publisher")
 	listen := flag.String("listen", ":5100", "address to serve RC-4 text on")
 	id := flag.Uint("decoder-id", 20, "decoder id written in every record")
+	sFloor := flag.Float64("strength-floor-db", -100, "RSSI in dB that maps to strength 0 (0 dB is 255)")
+	nFloor := flag.Float64("noise-floor-db", -100, "noise in dBFS that maps to noise 0 (0 dB is 255)")
 	flag.Parse()
 
 	hub := server.New()
@@ -33,6 +35,7 @@ func main() {
 	var mu sync.Mutex // guards enc: passings and the 5 s heartbeat both write
 	enc := rc4.NewEncoder()
 	enc.DecoderID = uint32(*id)
+	enc.StrengthFloorDB, enc.NoiseFloorDB = *sFloor, *nFloor
 	noise := -80.0 // last noise reading from OpenStint "S" messages
 
 	go func() {

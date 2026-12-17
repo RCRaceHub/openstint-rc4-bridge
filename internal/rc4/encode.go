@@ -13,7 +13,11 @@ import (
 type Encoder struct {
 	DecoderID uint32
 	CRC       string // placeholder CRC field, see docs/design.md (open question)
-	seq       uint32
+	// StrengthFloorDB and NoiseFloorDB are the dB readings that map to raw 0
+	// (0 dB always maps to 255). Negative numbers; tune per club.
+	StrengthFloorDB float64
+	NoiseFloorDB    float64
+	seq             uint32
 
 	haveBase bool
 	baseMs   uint64 // OpenStint reading that maps to carryMs
@@ -22,7 +26,9 @@ type Encoder struct {
 }
 
 // NewEncoder returns an encoder with decoder id 20 (the id seen on real units).
-func NewEncoder() *Encoder { return &Encoder{DecoderID: 20, CRC: "x0000"} }
+func NewEncoder() *Encoder {
+	return &Encoder{DecoderID: 20, CRC: "x0000", StrengthFloorDB: -100, NoiseFloorDB: -100}
+}
 
 // seconds converts an OpenStint steady-clock reading to RC-4 "seconds since
 // power-on". OpenStint's clock restarts at zero when its process restarts; the
@@ -41,21 +47,24 @@ func (e *Encoder) seconds(ms uint64) float64 {
 	return (e.carryMs + float64(ms-e.baseMs)) / 1000
 }
 
-// Scale maps dB onto the raw 0..255 range RC-4 uses: -100 dB (or less) is 0,
-// 0 dB is 255. A tunable guess, not an AMB calibration.
-func Scale(db float64) int {
-	return int(math.Max(0, math.Min(255, math.Round(255+db*2.55))))
+// Scale maps dB onto the raw 0..255 range RC-4 uses: floorDB (or lower) is 0
+// and 0 dB is 255. Not an AMB calibration. A floor of zero or above gives 255.
+func Scale(db, floorDB float64) int {
+	if floorDB >= 0 {
+		return 255
+	}
+	return int(math.Max(0, math.Min(255, math.Round(255+db*255/-floorDB))))
 }
 
 // Passing renders an "@" record.
 func (e *Encoder) Passing(tsMs uint64, id uint32, rssi float64, hits uint32) string {
 	e.seq++
 	return fmt.Sprintf("\x01@\t%d\t%d\t%d\t%.3f\t%d\t%d\t2\t%s\r\n",
-		e.DecoderID, e.seq, id, e.seconds(tsMs), hits, Scale(rssi), e.CRC)
+		e.DecoderID, e.seq, id, e.seconds(tsMs), hits, Scale(rssi, e.StrengthFloorDB), e.CRC)
 }
 
 // Status renders a "#" heartbeat record (about every 5 s on a real decoder).
 func (e *Encoder) Status(noiseDBFS float64) string {
 	e.seq++
-	return fmt.Sprintf("\x01#\t%d\t%d\t%d\t0\t%s\r\n", e.DecoderID, e.seq, Scale(noiseDBFS), e.CRC)
+	return fmt.Sprintf("\x01#\t%d\t%d\t%d\t0\t%s\r\n", e.DecoderID, e.seq, Scale(noiseDBFS, e.NoiseFloorDB), e.CRC)
 }
