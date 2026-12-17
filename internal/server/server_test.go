@@ -31,3 +31,14 @@ func TestBroadcastReachesClient(t *testing.T) {
 		t.Fatalf("%q %v", got, err)
 	}
 }
+
+func TestSlowClientIsDropped(t *testing.T) {
+	h := New()
+	c := make(chan string, 1)
+	h.clients[c] = struct{}{}
+	h.Broadcast("a")
+	h.Broadcast("b") // buffer of 1 is full, client is dropped
+	if h.Clients() != 0 {
+		t.Fatal("slow client not dropped")
+	}
+}

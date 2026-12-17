@@ -5,7 +5,13 @@ package server
 import (
 	"net"
 	"sync"
+	"time"
 )
+
+// MaxClients caps connections so a flood on the network cannot exhaust the bridge.
+const MaxClients = 32
+
+const writeTimeout = 5 * time.Second
 
 // Hub fans each line out to every connected client. A client that cannot keep
 // up (its buffer is full) is dropped rather than slowing the others.
@@ -53,6 +59,10 @@ func (h *Hub) handle(conn net.Conn) {
 	defer conn.Close()
 	c := make(chan string, 256)
 	h.mu.Lock()
+	if len(h.clients) >= MaxClients {
+		h.mu.Unlock()
+		return
+	}
 	h.clients[c] = struct{}{}
 	h.mu.Unlock()
 	defer func() {
@@ -63,7 +73,7 @@ func (h *Hub) handle(conn net.Conn) {
 		}
 		h.mu.Unlock()
 	}()
-	// Clients are read-only; notice a disconnect by reading until error.
+	// Clients are read-only: anything they send is discarded; a read error means they left.
 	go func() {
 		buf := make([]byte, 64)
 		for {
@@ -74,6 +84,7 @@ func (h *Hub) handle(conn net.Conn) {
 		}
 	}()
 	for line := range c {
+		conn.SetWriteDeadline(time.Now().Add(writeTimeout))
 		if _, err := conn.Write([]byte(line)); err != nil {
 			return
 		}

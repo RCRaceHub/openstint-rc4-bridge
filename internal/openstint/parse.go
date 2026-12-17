@@ -5,6 +5,7 @@ package openstint
 
 import (
 	"errors"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -50,6 +51,9 @@ func Parse(line string) (any, error) {
 		if err := errors.Join(e1, e2, e3, e4, e5, e6); err != nil {
 			return nil, err
 		}
+		if math.IsNaN(rssi) || math.IsInf(rssi, 0) {
+			return nil, errors.New("passing: rssi not a finite number")
+		}
 		return &Passing{ts, f[2], uint32(id), rssi, uint32(hits), uint32(dur), mer}, nil
 	case "S":
 		if len(f) < 3 {
@@ -59,6 +63,9 @@ func Parse(line string) (any, error) {
 		n, e2 := strconv.ParseFloat(f[2], 64)
 		if err := errors.Join(e1, e2); err != nil {
 			return nil, err
+		}
+		if math.IsNaN(n) || math.IsInf(n, 0) {
+			return nil, errors.New("status: noise not a finite number")
 		}
 		return &Status{ts, n}, nil
 	case "T", "L":

@@ -9,7 +9,7 @@ import (
 )
 
 // Encoder turns decoded OpenStint events into RC-4 lines. Not safe for
-// concurrent use; the bridge calls it from one goroutine.
+// concurrent use: callers must serialise (main does, with a mutex).
 type Encoder struct {
 	DecoderID uint32
 	CRC       string // placeholder CRC field, see docs/design.md (open question)

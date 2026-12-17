@@ -23,6 +23,12 @@ func main() {
 	typ := flag.String("type", "OPN", "transponder type to report, OPN or AMB")
 	seed := flag.Int64("seed", 1, "random seed, for repeatable runs")
 	flag.Parse()
+	if *cars < 1 {
+		log.Fatal("-cars must be at least 1")
+	}
+	if *typ != "OPN" && *typ != "AMB" {
+		log.Fatal("-type must be OPN or AMB")
+	}
 
 	pub := zmq4.NewPub(context.Background())
 	defer pub.Close()
