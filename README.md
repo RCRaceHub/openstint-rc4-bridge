@@ -22,3 +22,9 @@ go run ./cmd/openstint-rc4-bridge                    # terminal 2: serves RC-4 t
 ```
 Flags: `-cars`, `-first-id`, `-lap`, `-type OPN|AMB`, `-seed`. The bridge reconnects by itself if the OpenStint
 side restarts, and its RC-4 time keeps counting up.
+
+## Docker
+`docker compose up --build` starts the fake OpenStint and the bridge; RC-4 text is on port 5100.
+For a real decoder, run just the bridge: `docker build -t openstint-rc4-bridge .` then
+`docker run -p 5100:5100 openstint-rc4-bridge -openstint tcp://<decoder-host>:5556 -listen :5100`.
+The image is `scratch` plus the two static binaries.

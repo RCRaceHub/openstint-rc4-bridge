@@ -35,3 +35,21 @@ jobs:
       - run: go test -race ./...
       - name: Build
         run: CGO_ENABLED=0 go build ./...
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout cannot fetch a SHA-256 repository, so do it by hand.
+      - name: Checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - name: Build image
+        run: docker build -t openstint-rc4-bridge .
+      - name: Image runs
+        run: docker run --rm openstint-rc4-bridge -version
