@@ -1,0 +1,15 @@
+# Try the bridge with no hardware: the fake OpenStint feeds the bridge, which
+# serves RC-4 text on port 5100. For a real decoder, delete the "fake" service
+# and set the bridge command to -openstint tcp://<decoder-host>:5556.
+services:
+  fake:
+    build: .
+    entrypoint: ["/openstint-fake"]
+    command: ["-listen", "tcp://*:5556", "-cars", "6", "-lap", "9s"]
+  bridge:
+    build: .
+    command: ["-openstint", "tcp://fake:5556", "-listen", ":5100"]
+    ports:
+      - "5100:5100"
+    depends_on: [fake]
+    restart: unless-stopped

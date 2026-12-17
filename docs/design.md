@@ -39,6 +39,8 @@ Mapping:
 | noise | noise dBFS, floor `-noise-floor-db`, default -100 |
 
 ## Decisions
+- Reliability: the subscriber is rebuilt after a lost link or 10 s with no data (OpenStint sends status about every second). The TCP hub allows 32 clients and drops one that stops reading.
+- The user-facing docs are `README.md`, `docs/user-guide.md` and `docs/protocol.md`; this page is the why.
 - The bridge opens no decoder-side connection to AMB hardware and takes no commands: clients are read-only, as with RC-4.
 - A client that falls behind is dropped, so one slow client cannot stall the rest.
 - Accuracy is OpenStint's own (about 0.5 to 3 ms on RTL-SDR, worse on HackRF under Windows); output has 1 ms resolution.
