@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
 	"net"
 	"sync"
@@ -17,13 +18,21 @@ import (
 	"github.com/go-zeromq/zmq4"
 )
 
+// version is set at release build time with -ldflags "-X main.version=...".
+var version = "dev"
+
 func main() {
 	src := flag.String("openstint", "tcp://127.0.0.1:5556", "OpenStint ZeroMQ publisher")
 	listen := flag.String("listen", ":5100", "address to serve RC-4 text on")
 	id := flag.Uint("decoder-id", 20, "decoder id written in every record")
 	sFloor := flag.Float64("strength-floor-db", -100, "RSSI in dB that maps to strength 0 (0 dB is 255)")
 	nFloor := flag.Float64("noise-floor-db", -100, "noise in dBFS that maps to noise 0 (0 dB is 255)")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(version)
+		return
+	}
 
 	hub := server.New()
 	l, err := net.Listen("tcp", *listen)

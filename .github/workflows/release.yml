@@ -1,0 +1,65 @@
+name: Release
+
+# Push a tag like v0.1.0 to build binaries for every platform and publish
+# them, with checksums, as a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - {goos: linux,   goarch: amd64, name: linux-amd64}
+          - {goos: linux,   goarch: arm64, name: linux-arm64}   # Raspberry Pi 3 and newer, 64-bit OS
+          - {goos: linux,   goarch: arm,   name: linux-armv7}   # Raspberry Pi, 32-bit OS
+          - {goos: windows, goarch: amd64, name: windows-amd64}
+          - {goos: darwin,  goarch: arm64, name: macos-arm64}
+          - {goos: darwin,  goarch: amd64, name: macos-amd64}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test ./...
+      - name: Build and package
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: '7'
+          CGO_ENABLED: '0'
+        run: |
+          ext=""; [ "$GOOS" = windows ] && ext=".exe"
+          out="openstint-rc4-bridge-${GITHUB_REF_NAME}-${{ matrix.name }}"
+          mkdir -p "dist/$out"
+          go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" \
+            -o "dist/$out/openstint-rc4-bridge$ext" ./cmd/openstint-rc4-bridge
+          cp README.md LICENSE "dist/$out/"
+          cd dist
+          if [ "$GOOS" = windows ]; then zip -qr "$out.zip" "$out"; else tar czf "$out.tar.gz" "$out"; fi
+          rm -rf "$out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
