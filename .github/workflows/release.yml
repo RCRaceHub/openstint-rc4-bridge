@@ -40,6 +40,8 @@ jobs:
           mkdir -p "dist/$out"
           go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" \
             -o "dist/$out/openstint-rc4-bridge$ext" ./cmd/openstint-rc4-bridge
+          go build -trimpath -ldflags "-s -w" \
+            -o "dist/$out/openstint-fake$ext" ./cmd/openstint-fake
           cp README.md LICENSE "dist/$out/"
           cd dist
           if [ "$GOOS" = windows ]; then zip -qr "$out.zip" "$out"; else tar czf "$out.tar.gz" "$out"; fi

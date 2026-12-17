@@ -13,3 +13,12 @@ RC-4 text only; the proprietary binary protocol is deliberately not supported.
 ## Releases
 Tagging `vX.Y.Z` builds binaries for Windows, Linux (amd64, arm64 and armv7 for Raspberry Pi) and macOS,
 and publishes them with `SHA256SUMS` as a GitHub release. Run `openstint-rc4-bridge -version` to check a build.
+
+## Trying it without hardware
+`openstint-fake` publishes made-up passings and status lines in OpenStint's text protocol on :5556:
+```
+go run ./cmd/openstint-fake -cars 6 -lap 9s          # terminal 1
+go run ./cmd/openstint-rc4-bridge                    # terminal 2: serves RC-4 text on :5100
+```
+Flags: `-cars`, `-first-id`, `-lap`, `-type OPN|AMB`, `-seed`. The bridge reconnects by itself if the OpenStint
+side restarts, and its RC-4 time keeps counting up.

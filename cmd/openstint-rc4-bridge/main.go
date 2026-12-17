@@ -56,39 +56,48 @@ func main() {
 		}
 	}()
 
-	sub := zmq4.NewSub(context.Background()) // reconnects on its own
-	defer sub.Close()
-	if err := sub.Dial(*src); err != nil {
-		log.Fatal(err)
-	}
-	if err := sub.SetOption(zmq4.OptionSubscribe, ""); err != nil {
-		log.Fatal(err)
-	}
 	log.Printf("OpenStint %s -> RC-4 text on %s", *src, *listen)
-	for {
-		msg, err := sub.Recv()
-		if err != nil {
-			log.Fatal(err)
-		}
-		for _, frame := range msg.Frames {
-			v, err := openstint.Parse(string(frame))
+	for { // the zmq4 subscriber does not survive a lost link, so build a new one
+		err := subscribe(*src, func(frame string) {
+			v, err := openstint.Parse(frame)
 			if err != nil {
 				if err != openstint.ErrSkip {
 					log.Printf("skipped: %v", err)
 				}
-				continue
+				return
 			}
 			mu.Lock()
+			defer mu.Unlock()
 			switch m := v.(type) {
 			case *openstint.Passing:
-				line := enc.Passing(m.TimestampMs, m.TransponderID, m.RSSI, m.Hits)
-				mu.Unlock()
-				hub.Broadcast(line)
-				continue
+				hub.Broadcast(enc.Passing(m.TimestampMs, m.TransponderID, m.RSSI, m.Hits))
 			case *openstint.Status:
 				noise = m.NoisePower
 			}
-			mu.Unlock()
+		})
+		log.Printf("OpenStint link lost (%v); retrying in 2s", err)
+		time.Sleep(2 * time.Second)
+	}
+}
+
+// subscribe connects, then calls handle for every message frame until the
+// link fails.
+func subscribe(addr string, handle func(string)) error {
+	sub := zmq4.NewSub(context.Background())
+	defer sub.Close()
+	if err := sub.Dial(addr); err != nil {
+		return err
+	}
+	if err := sub.SetOption(zmq4.OptionSubscribe, ""); err != nil {
+		return err
+	}
+	for {
+		msg, err := sub.Recv()
+		if err != nil {
+			return err
+		}
+		for _, f := range msg.Frames {
+			handle(string(f))
 		}
 	}
 }
